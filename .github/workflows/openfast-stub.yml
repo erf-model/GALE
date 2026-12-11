@@ -97,9 +97,10 @@ jobs:
           echo "ERF changes since the pinned commit: https://github.com/erf-model/ERF/compare/${pinned}...${head}"
         } | tee -a "$GITHUB_STEP_SUMMARY"
 
-    # ERF's own submodules that this build uses (not RRTMGP, WW3, ekat, Noah-MP)
+    # ERF's own submodules that this build uses (not RRTMGP, WW3, kokkos). Noah-MP is not built,
+    # but ERF's SLM unit tests read its parameters/NoahmpTable.TBL in the shuffle stress check.
     - name: ERF Submodules
-      run: git -C Submodules/ERF submodule update --init --depth 1 Submodules/AMReX Submodules/googletest
+      run: git -C Submodules/ERF submodule update --init --depth 1 Submodules/AMReX Submodules/googletest Submodules/Noah-MP
 
     - name: Install Dependencies
       run: |
