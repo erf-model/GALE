@@ -222,6 +222,11 @@ MovingBodiesInputs::read ()
                 Abort(pre + ".adm_spreading must be rings, merged_rings or line_to_disk, not '" + b.adm_spreading + "'");
             }
             if (b.mode != "adm") { warn_inactive(ppb, pre, "adm_spreading", "the rings and sectors are for mode = adm"); }
+            ppb.query("alm_force_position", b.alm_force_position);
+            if (b.alm_force_position != "end" && b.alm_force_position != "mid") {
+                Abort(pre + ".alm_force_position must be end or mid, not '" + b.alm_force_position + "'");
+            }
+            if (b.mode != "alm") { warn_inactive(ppb, pre, "alm_force_position", "only an actuator line (mode = alm) follows the blades through the step"); }
             b.sample_diameters_upstream = 2.0;   // turbines: two diameters, where the rotor's upstream induction is below 1 %
             ppb.query("sample_diameters_upstream", b.sample_diameters_upstream);
             if (!(b.sample_diameters_upstream > 0.0) || !std::isfinite(b.sample_diameters_upstream)) {
@@ -366,7 +371,8 @@ MovingBodiesInputs::read ()
             // the keys of an openfast_turbine: a ct_disk has no model, rotor nodes, tower or nacelle
             for (const char* k : {"fst_file", "mode", "sampling", "num_force_points_blade", "num_force_points_tower", "nacelle_cd",
                                   "nacelle_area", "epsilon_tower", "epsilon_nacelle", "fllc", "fllc_relax", "fllc_start_time",
-                                  "fllc_eps_chord", "fllc_eps_dr", "correction_relax", "correction_time", "adm_spreading"}) {
+                                  "fllc_eps_chord", "fllc_eps_dr", "correction_relax", "correction_time", "adm_spreading",
+                                  "alm_force_position"}) {
                 warn_inactive(ppb, pre, k, "it is for an openfast_turbine; " + pre + " is a ct_disk, spread with " + pre + ".epsilon only");
             }
             if (ppb.query("turbine", b.turbine)) {
@@ -467,6 +473,7 @@ MovingBodiesInputs::restart_record (const MovingBodyInputs& b)
     // the keys the body's options use: one it ignores may change freely
     if (b.type != "openfast_turbine" || b.mode == "adm") { r.push_back({"num_points_t", std::to_string(b.num_points_t)}); }
     if (b.type == "openfast_turbine" && b.mode == "adm") { r.push_back({"adm_spreading", b.adm_spreading}); }
+    if (b.type == "openfast_turbine" && b.mode == "alm") { r.push_back({"alm_force_position", b.alm_force_position}); }
     if (b.type == "openfast_turbine") {
         r.insert(r.end(), {{"fst_file", b.fst_file}, {"mode", b.mode}, {"sampling", b.sampling},
                            {"num_force_points_blade", std::to_string(b.num_force_points_blade)},
@@ -515,6 +522,13 @@ MovingBodiesInputs::changed_record_entry (const std::map<std::string,std::string
         if (f == chk.end() && kv.first == "adm_spreading" && kv.second != "rings") {
             key = kv.first;
             chk_value = "rings";
+            now_value = kv.second;
+            return true;
+        }
+        // a checkpoint from before alm_force_position put every line's force at the end of the step
+        if (f == chk.end() && kv.first == "alm_force_position" && kv.second != "end") {
+            key = kv.first;
+            chk_value = "end";
             now_value = kv.second;
             return true;
         }

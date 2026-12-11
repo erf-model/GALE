@@ -60,6 +60,7 @@ struct MovingBodyInputs
                                              //!< sample_diameters_upstream diameters ahead of the hub, OpenFAST's own BEM induction on)
     int num_force_points_blade{50};          //!< actuator force points per blade requested from OpenFAST
     std::string adm_spreading{"rings"};      //!< mode adm: rings (a ring per blade node), merged_rings (a ring per radial station, the blades' forces summed) or line_to_disk (a cos^2 sector per blade node)
+    std::string alm_force_position{"end"};   //!< mode alm: where the line's force sits while ERF takes its step: end (the nodes' positions after the OpenFAST step) or mid (half-way between their positions before and after it, the center of the path they sweep in the step)
     int num_force_points_tower{0};           //!< actuator force points on the tower (0: no tower forcing)
     amrex::Real nacelle_cd{0.0};             //!< nacelle drag coefficient (0: no nacelle drag)
     amrex::Real nacelle_area{0.0};           //!< nacelle frontal area (m^2), needed when nacelle_cd > 0

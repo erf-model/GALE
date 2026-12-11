@@ -373,6 +373,90 @@ TEST(OpenFASTRotor, TowerPointsAreTheTowerNodesAfterTheBlades)
     EXPECT_EQ(pos.size(), 3u * (ntow - 1));
 }
 
+// alm_force_position = mid: given the force nodes' positions before the OpenFAST step, every point
+// of the line and of the tower sits half-way between its node's positions before and after the
+// step, carrying the same force. For a rigid rotor that turned by an angle a in the step this is
+// the point at the middle azimuth, on the chord of the arc: at radius r cos(a/2). Without the
+// positions before the step, and for an actuator disk (whose rings do not follow the blades) with
+// them, the points are the ones of the end of the step. The nacelle point stays at the hub.
+TEST(OpenFASTRotor, LinePointsWithThePositionsBeforeTheStepSitHalfWayAlongTheNodesPath)
+{
+    const std::array<Real,3> hub{{500.0, 500.0, 150.0}};
+    std::array<Real,3> axis{{static_cast<Real>(std::cos(0.3)), static_cast<Real>(std::sin(0.3)), Real(-0.1)}};   // yawed and tilted
+    const Real la = std::sqrt(axis[0]*axis[0] + axis[1]*axis[1] + axis[2]*axis[2]);
+    for (auto& a : axis) { a /= la; }
+    const int nodes = 5, ntow = 2, nt = 8;
+    const Real R = 120.0, phase = 1.1, turn = 0.2;   // the rotor turned 0.2 rad in the step (11.5 degrees: far more than a run's)
+    TurbineState t = make_rotor(hub, axis, nodes, R, 2.0e4, 3.0e3, phase);
+    std::vector<Real> start = make_rotor(hub, axis, nodes, R, 2.0e4, 3.0e3, phase - turn).force_pos;
+    // the oracle, independent of the average under test: the rotor at the middle azimuth, its radii shortened to the chord
+    const std::vector<Real> chord_mid = make_rotor(hub, axis, nodes, R * std::cos(Real(0.5) * turn), 2.0e4, 3.0e3, phase - Real(0.5) * turn).force_pos;
+    // two tower nodes after the blades, which swayed 0.4 m along x and 0.1 m along y in the step
+    t.num_force_pts_tower = ntow;
+    t.num_force_nodes += ntow;
+    for (int k = 0; k < ntow; ++k) {
+        t.force_pos.insert(t.force_pos.end(), {hub[0], hub[1], Real(20.0 + 60.0 * k)});
+        t.force.insert(t.force.end(), {Real(1.0e3), Real(0.0), Real(0.0)});
+        start.insert(start.end(), {hub[0] - Real(0.4), hub[1] - Real(0.1), Real(20.0 + 60.0 * k)});
+    }
+    t.nacelle_force = {{Real(4.0e3), Real(0.0), Real(0.0)}};
+    const int n_line = 1 + 3 * nodes;
+
+    std::vector<Real> pos, f;
+    erf_actuator::alm_points(t, pos, f, &start);
+    ASSERT_EQ(pos.size(), 3u * n_line);
+    ASSERT_EQ(f.size(), pos.size());
+    for (std::size_t k = 0; k < pos.size(); ++k) {
+        EXPECT_NEAR(pos[k], chord_mid[k], tol() * R) << "position entry " << k;
+        EXPECT_EQ(f[k], -t.force[k]) << "force entry " << k;
+    }
+    // the hub did not move: its point stays; the tip node moved by about r * turn, its point by half of that
+    for (int d = 0; d < 3; ++d) { EXPECT_EQ(pos[d], hub[d]); }
+    Real moved = 0.0, travel = 0.0;
+    for (int d = 0; d < 3; ++d) {
+        const std::size_t k = 3 * static_cast<std::size_t>(nodes) + d;   // the last node of the first blade
+        moved += (pos[k] - t.force_pos[k]) * (pos[k] - t.force_pos[k]);
+        travel += (start[k] - t.force_pos[k]) * (start[k] - t.force_pos[k]);
+    }
+    EXPECT_GT(std::sqrt(travel), Real(0.19) * Real(0.9) * R);
+    EXPECT_NEAR(std::sqrt(moved), Real(0.5) * std::sqrt(travel), tol() * R);
+
+    // the tower's points: half-way too, their forces unchanged
+    std::vector<Real> tpos, tf;
+    erf_actuator::tower_points(t, tpos, tf, &start);
+    ASSERT_EQ(tpos.size(), 3u * ntow);
+    for (int k = 0; k < ntow; ++k) {
+        EXPECT_NEAR(tpos[3*k],   hub[0] - Real(0.2),  tol() * R) << "tower node " << k;
+        EXPECT_NEAR(tpos[3*k+1], hub[1] - Real(0.05), tol() * R) << "tower node " << k;
+        EXPECT_EQ(tpos[3*k+2], Real(20.0 + 60.0 * k)) << "tower node " << k;
+        EXPECT_EQ(tf[3*k], Real(-1.0e3)) << "tower node " << k;
+    }
+
+    // turbine_points hands the positions on to the line and the tower of an actuator line only
+    const KernelWidths w{Real(10.0), Real(30.0), Real(20.0)};
+    std::vector<Real> all, fa, eps;
+    erf_actuator::turbine_points(t, "alm", nt, true, w, all, fa, eps, erf_actuator::AdmSpreading::rings, &start);
+    ASSERT_EQ(all.size(), 3u * (n_line + ntow + 1));
+    for (std::size_t k = 0; k < pos.size(); ++k) { EXPECT_EQ(all[k], pos[k]) << "line entry " << k; }
+    for (std::size_t k = 0; k < tpos.size(); ++k) { EXPECT_EQ(all[pos.size() + k], tpos[k]) << "tower entry " << k; }
+    for (int d = 0; d < 3; ++d) { EXPECT_EQ(all[3 * (n_line + ntow) + d], hub[d]) << "nacelle point, component " << d; }
+    std::vector<Real> end_pos, end_f, end_eps;
+    erf_actuator::turbine_points(t, "alm", nt, true, w, end_pos, end_f, end_eps);
+    for (std::size_t k = 0; k < 3u * (n_line + ntow); ++k) { EXPECT_EQ(end_pos[k], t.force_pos[k]) << "end-of-step entry " << k; }
+    EXPECT_EQ(end_f, fa);
+    std::vector<Real> disk, fd, epsd, disk_start, fds, epsds;
+    erf_actuator::turbine_points(t, "adm", nt, true, w, disk, fd, epsd);
+    erf_actuator::turbine_points(t, "adm", nt, true, w, disk_start, fds, epsds, erf_actuator::AdmSpreading::rings, &start);
+    EXPECT_EQ(disk, disk_start);
+    EXPECT_EQ(fd, fds);
+
+    // positions before the step shorter than the line: refused
+    const std::vector<Real> short_start(start.begin(), start.begin() + 6);
+    std::vector<Real> p2, f2;
+    const std::string msg = erf_gtest::abort_message([&] { erf_actuator::alm_points(t, p2, f2, &short_start); });
+    EXPECT_NE(msg.find("alm_points: the positions before the step are fewer than the line's nodes"), std::string::npos) << msg;
+}
+
 // Every point a turbine spreads carries the width of its kind, in the order the points are listed:
 // the actuator line's hub and blade nodes (or the disk's rings) the rotor's, the tower nodes the
 // tower's, the nacelle point at the hub the nacelle's, after whatever was listed before.

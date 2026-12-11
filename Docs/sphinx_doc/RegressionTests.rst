@@ -187,6 +187,12 @@ checks Gold and the force identity on the full force vector.
      - Checks
    * - ``OpenFAST_ALM_Uniform``, ``OpenFASTALM_BoxParity``
      - Gold, force identity; box parity as blade points cross box faces.
+   * - ``OpenFAST_ALM_ForcePositionEnd``, ``OpenFAST_ALM_ForcePositionMid``
+     - ``alm_force_position = end`` given vs not given: plotfiles identical (zero tolerance). ``mid`` vs not given: the start-up line names it and the plotfiles agree to :math:`10^{-2}` (the points move by at most 0.45 cells). The gtest ``OpenFASTRotor.LinePointsWithThePositionsBeforeTheStepSitHalfWayAlongTheNodesPath`` checks the positions.
+   * - ``OpenFASTALM_ForcePositionMid_BoxParity``, ``OpenFAST_ALM_ForcePositionMid_Restart``
+     - ``mid``: box parity; restart parity from step 5 with tower and nacelle (the positions before the first step come from OpenFAST's restart, not from the checkpoint).
+   * - ``MovingBodies_Restart_ChangedAlmForcePosition``, ``MovingBodies_AlmForcePositionUnknown``
+     - Abort on a restart from ``end`` with ``mid``; abort on an unknown value.
    * - ``OpenFAST_ALM_Tower``
      - Tower (8 m, ``Cd`` 1, 10 force nodes, 6 sampled nodes) and nacelle (``Cd`` 1, 60 m^2); force identity on ``load_x``. ``OpenFASTALM_Tower_BoxParity`` puts the tower axis on a box face.
    * - ``OpenFAST_ALM_ComponentWidths``

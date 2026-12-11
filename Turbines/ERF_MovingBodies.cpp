@@ -1176,6 +1176,15 @@ MovingBodies::advance_step (double time, double dt, const MultiFab& cons,
     { erf_actuator::ScopedPhase timed(m_timers, P::Sample); supply_velocities(time, U, V, W, z_phys_nd, geom); }
 #ifdef ERF_USE_OPENFAST
     if (!m_audited_flow) { erf_actuator::ScopedPhase timed(m_timers, P::Checks); audit_turbines_flow(cons, z_phys_nd, geom); }
+    // alm_force_position = mid: where the force nodes are before OpenFAST moves them (the positions of
+    // the first solution, of the last step or, on a restart, the ones OpenFAST restored), so that the
+    // line's force can sit half-way along the path the nodes sweep during the step ERF takes next
+    m_force_pos_start.resize(m_driver->turbines().size());
+    for (int i = 0; i < static_cast<int>(m_driver->turbines().size()); ++i) {
+        if (m_turbine_mode[i] == "alm" && m_turbine_in[i].alm_force_position == "mid" && m_driver->is_owner(i)) {
+            m_force_pos_start[i] = m_driver->turbines()[i].force_pos;
+        }
+    }
     { erf_actuator::ScopedPhase timed(m_timers, P::OpenFAST); m_driver->step(); }
     if (first || m_step % m_in.diagnostics_int == 0) {
         erf_actuator::ScopedPhase timed(m_timers, P::Diagnostics);
@@ -1764,9 +1773,16 @@ MovingBodies::spread_sources (const MultiFab& U, const MultiFab* z_phys_nd,
             if (!erf_actuator::adm_spreading_from_name(m_turbine_in[i].adm_spreading, spreading)) {
                 Abort("erf.moving_bodies." + turbs[i].name + ".adm_spreading = " + m_turbine_in[i].adm_spreading + " has no point layout");
             }
+            // an actuator line with alm_force_position = mid: its points half-way between the nodes'
+            // positions before the OpenFAST step (kept in advance_step) and after it
+            const bool mid_step = (m_turbine_mode[i] == "alm" && m_turbine_in[i].alm_force_position == "mid");
+            AMREX_ALWAYS_ASSERT_WITH_MESSAGE(!mid_step || (i < static_cast<int>(m_force_pos_start.size()) &&
+                                                           m_force_pos_start[i].size() == turbs[i].force_pos.size()),
+                                             "MovingBodies::spread_sources: alm_force_position = mid without the positions before the step");
             const int n_rotor = erf_actuator::turbine_points(turbs[i], m_turbine_mode[i], m_turbine_points_t[i],
                                                              m_turbine_in[i].nacelle_cd > 0.0, m_turbine_in[i].kernel_widths(dx0),
-                                                             pos[i], force[i], widths[i], spreading);
+                                                             pos[i], force[i], widths[i], spreading,
+                                                             mid_step ? &m_force_pos_start[i] : nullptr);
             if (!m_axis_checked) {
                 // the rings or sectors counted from the points built, so the line shows the layout in use
                 const auto& n = turbs[i].hub_axis;
@@ -1782,7 +1798,8 @@ MovingBodies::spread_sources (const MultiFab& U, const MultiFab* z_phys_nd,
                              : (spreading == erf_actuator::AdmSpreading::line_to_disk) ? ", from the previous blade to the next (line_to_disk)\n" : "\n");
                 } else {
                     line << "actuator line of " << turbs[i].num_blades * turbs[i].num_force_pts_blade
-                         << " blade points, tip radius " << erf_actuator::tip_radius(turbs[i]) << " m\n";
+                         << " blade points, tip radius " << erf_actuator::tip_radius(turbs[i]) << " m"
+                         << (mid_step ? ", force half-way between the nodes' positions before and after the step (alm_force_position = mid)\n" : "\n");
                 }
                 AllPrint() << line.str();
             }
