@@ -392,32 +392,6 @@ if(ERF_ENABLE_OPENFAST AND ERF_OPENFAST_USE_STUB AND ERF_ENABLE_FFT AND ERF_ENAB
       DATALOG "T1_flow.csv"
       DATALOG_SIGDIGITS 8)
 
-  # alm_force_position says where the line's force sits while ERF takes its step. end, the default, is
-  # the nodes' position after the OpenFAST step, where every line was put before the key existed: giving
-  # it must change nothing, bit for bit.
-  gale_add_test_option_parity(OpenFAST_ALM_ForcePositionEnd OpenFAST_ALM_Uniform "plt00010"
-      COMMON_OPTIONS "erf.moving_bodies.T1.fst_file=../stub_turbine.fst"
-      ON_OPTIONS "erf.moving_bodies.T1.alm_force_position=end")
-  set_property(TEST OpenFAST_ALM_ForcePositionEnd APPEND PROPERTY LABELS "moving-bodies")
-  # mid puts each point half-way between its node's positions before and after the OpenFAST step. The
-  # start-up line must say so (and must not without the key), and the points move by at most half the
-  # tip's travel, 0.45 cells of a kernel 2 cells wide: the two plotfiles of step 10 differ, but only
-  # in the few per cent of the rotor's induction that the half step is worth (tolerances 1.0e-2).
-  gale_add_test_option_parity(OpenFAST_ALM_ForcePositionMid OpenFAST_ALM_Uniform "plt00010"
-      COMMON_OPTIONS "erf.moving_bodies.T1.fst_file=../stub_turbine.fst"
-      ON_OPTIONS "erf.moving_bodies.T1.alm_force_position=mid"
-      ON_LOG_REGEX "T1: hub axis .*actuator line of 60 blade points, tip radius .* m, force half-way between the nodes' positions before and after the step"
-      FCOMPARE_RTOL "1.0e-2" FCOMPARE_ATOL "1.0e-2")
-  set_property(TEST OpenFAST_ALM_ForcePositionMid APPEND PROPERTY LABELS "moving-bodies")
-  # The line with mid in one box and split unevenly in x and y: the half-way points fall on other box
-  # faces than the nodes do, and the plotfile and the flow log must still agree.
-  gale_add_test_box_parity(OpenFASTALM_ForcePositionMid_BoxParity OpenFAST_ALM_Uniform "plt00010"
-      COMMON_OPTIONS "erf.moving_bodies.T1.alm_force_position=mid"
-      REFERENCE_OPTIONS "amr.max_grid_size=1024"
-      SPLIT_OPTIONS "amr.max_grid_size_x=16 amr.max_grid_size_y=10 amr.max_grid_size_z=64"
-      DATALOG "T1_flow.csv"
-      DATALOG_SIGDIGITS 8)
-
   # The actuator line with the tower and nacelle forced too: the stub's cylinder drag on 10 tower
   # force nodes and ERF's nacelle drag point at the hub. The integrated source must equal minus
   # the total load (thrust + tower + nacelle: load_x), so the tower and nacelle points are spread
@@ -460,18 +434,6 @@ if(ERF_ENABLE_OPENFAST AND ERF_OPENFAST_USE_STUB AND ERF_ENABLE_FFT AND ERF_ENAB
   gale_add_test_restart_abort(MovingBodies_Restart_ChangedTowerWidth OpenFAST_ALM_ComponentWidths 5
       "T1[.]epsilon_tower changed on restart"
       RESTART_OPTIONS "erf.moving_bodies.T1.epsilon_tower=3.0")
-  # The same line, tower and nacelle with alm_force_position = mid, checkpointed at step 5 and restarted
-  # to step 10: the positions before the first step of the restarted run are the ones OpenFAST restores,
-  # so nothing of them is in the checkpoint and the restarted run must still equal the straight one
-  # exactly; a restart that changes where the force sits must stop.
-  gale_add_test_restart_parity(OpenFAST_ALM_ForcePositionMid_Restart OpenFAST_ALM_ComponentWidths 5 10
-      COMMON_OPTIONS "erf.moving_bodies.T1.alm_force_position=mid"
-      FCOMPARE_RTOL "0.0" FCOMPARE_ATOL "0.0"
-      DATALOG "T1_fllc.csv T1_erf.csv T1_flow.csv T1_stats.csv moving_bodies/momentum_source.csv moving_bodies/total_load.csv"
-      DATALOG_SIGDIGITS 10 OVERRUN)
-  gale_add_test_restart_abort(MovingBodies_Restart_ChangedAlmForcePosition OpenFAST_ALM_ComponentWidths 5
-      "T1[.]alm_force_position changed on restart [(]end in the checkpoint, mid now[)]"
-      RESTART_OPTIONS "erf.moving_bodies.T1.alm_force_position=mid")
 
   # The actuator line with the filtered lifting-line correction: the correction log and the
   # plotfile against their golds, and the source still integrates to minus the thrust.
@@ -1298,8 +1260,6 @@ if(ERF_ENABLE_OPENFAST AND ERF_OPENFAST_USE_STUB AND ERF_ENABLE_FFT AND ERF_ENAB
       "anchor_level = 1 is not a level of this run" "erf.moving_bodies.anchor_level=1")
   add_test_abort(MovingBodies_AdmSpreadingUnknown ${_mb_cases}/OpenFAST_ADM_Restart OpenFAST_ADM_Restart.i
       "T1[.]adm_spreading must be rings, merged_rings or line_to_disk, not 'merged'" "erf.moving_bodies.T1.adm_spreading=merged")
-  add_test_abort(MovingBodies_AlmForcePositionUnknown ${_mb_cases}/OpenFAST_ALM_Uniform OpenFAST_ALM_Uniform.i
-      "T1[.]alm_force_position must be end or mid, not 'middle'" "erf.moving_bodies.T1.alm_force_position=middle")
   # two turbines whose OpenFAST models step with different dt on one rank, which steps them together
   add_test_abort(MovingBodies_MixedTimeSteps_OneRank ${_mb_cases}/OpenFAST_ADM_TwoTurbines OpenFAST_ADM_TwoTurbines.i
       "use different time steps [(]25 vs 50 substeps per ERF step[)]" "erf.moving_bodies.T2.fst_file=stub_turbine_dt002.fst")

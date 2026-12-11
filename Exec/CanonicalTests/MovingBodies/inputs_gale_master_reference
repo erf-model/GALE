@@ -92,10 +92,6 @@ erf.moving_bodies.T1.fllc_start_time = 0.0         # >= 0 (s, simulation time). 
 erf.moving_bodies.T1.fllc_eps_chord  = 0.25        # > 0 (chords): optimal kernel width. Excludes automatic
 erf.moving_bodies.T1.fllc_eps_dr     = 3.0         # > 0: span spacing = optimal width / fllc_eps_dr.
                                                    #   Excludes automatic
-erf.moving_bodies.T1.alm_force_position = end      # end | mid: where the line's force sits during ERF's step.
-                                                   #   end = the nodes' positions after the OpenFAST step;
-                                                   #   mid = half-way between their positions before and
-                                                   #   after it (no first-order error in the step)
 
 # =================================================================================================
 # 4. Prescribed-Ct disk (type = ct_disk)

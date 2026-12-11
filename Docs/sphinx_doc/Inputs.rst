@@ -207,13 +207,6 @@ For ``mode = alm``. FLLC is the filtered lifting-line correction.
        written then restarts only with ``fllc_eps_dr = 1`` given.
      - > 0
      - 3
-   * - ``<name>.alm_force_position``
-     - Where the line's force sits while ERF takes its step. ``end``: at the nodes' positions after
-       the OpenFAST step. ``mid``: half-way between their positions before and after it, the
-       center of the path they sweep in the step, which removes an error of first order in the
-       step (see :ref:`force position within a step <alm-force-position>`). In the restart record.
-     - ``end``, ``mid``
-     - ``end``
    * - ``alm_max_tip_cells``
      - Most cells a blade tip may sweep per step. Above it the run stops and names the largest
        ``erf.fixed_dt`` that passes.

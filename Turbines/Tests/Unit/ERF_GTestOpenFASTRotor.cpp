@@ -373,8 +373,8 @@ TEST(OpenFASTRotor, TowerPointsAreTheTowerNodesAfterTheBlades)
     EXPECT_EQ(pos.size(), 3u * (ntow - 1));
 }
 
-// alm_force_position = mid: given the force nodes' positions before the OpenFAST step, every point
-// of the line and of the tower sits half-way between its node's positions before and after the
+// The force half-way along the step: given the force nodes' positions before the OpenFAST step,
+// every point of the line and of the tower sits half-way between its node's positions before and after the
 // step, carrying the same force. For a rigid rotor that turned by an angle a in the step this is
 // the point at the middle azimuth, on the chord of the arc: at radius r cos(a/2). Without the
 // positions before the step, and for an actuator disk (whose rings do not follow the blades) with

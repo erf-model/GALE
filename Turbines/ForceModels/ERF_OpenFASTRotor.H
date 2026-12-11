@@ -20,15 +20,17 @@ namespace erf_actuator {
  * The force is held over the ERF step that follows, while the blade moves on. With pos_start, the
  * force nodes' positions before the OpenFAST step, each point is put half-way between its node's
  * positions before and after that step: the center of the path the node sweeps while the force is
- * held (alm_force_position = mid). Without it the points sit at the positions after the step,
- * where the blade samples the flow next: the kernel then puts half a step more of its center value
- * into the fluid there than the moving blade would, a velocity along the force on the fluid that
- * grows with the step (first order in time; Docs/sphinx_doc/theory/ActuatorLine.rst).
+ * held. A run always gives them (MovingBodies::advance_step keeps them). Without them the points
+ * sit at the positions after the step, where the blade samples the flow next: the kernel then puts
+ * half a step more of its center value into the fluid there than the moving blade would, a
+ * velocity along the force on the fluid that grows with the step (first order in time;
+ * Docs/sphinx_doc/theory/ActuatorLine.rst).
  *
  * @param[in] t the turbine after a step (positions and forces)
  * @param[out] pos 3*n point positions (m), appended
  * @param[out] force 3*n forces on the fluid (N), appended
- * @param[in] pos_start the force nodes' positions before the step (t.force_pos then), or nullptr
+ * @param[in] pos_start the force nodes' positions before the step (t.force_pos then); nullptr
+ *            leaves the points at the nodes (a line that is not stepped, as the unit tests build it)
  */
 void alm_points (const erf_openfast::TurbineState& t,
                  std::vector<amrex::Real>& pos, std::vector<amrex::Real>& force,

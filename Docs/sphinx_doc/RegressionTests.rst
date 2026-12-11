@@ -177,7 +177,11 @@ OpenFAST rotor as an actuator line
 The disk deck runs with ``mode = alm`` and ``fllc = false``: loads are spread from 20 nodes
 per blade (``epsilon = 2 dx``) that turn through the 50 m cells at 0.9 cells per step, under
 the one-cell limit ``erf.moving_bodies.alm_max_tip_cells``. Unless stated otherwise each case
-checks Gold and the force identity on the full force vector.
+checks Gold and the force identity on the full force vector. The line's points sit half-way
+between each node's positions before and after the OpenFAST step (see
+:ref:`force position within a step <alm-force-position>`): the golds hold that placement, and the
+gtest ``OpenFASTRotor.LinePointsWithThePositionsBeforeTheStepSitHalfWayAlongTheNodesPath`` checks
+the positions themselves.
 
 .. list-table::
    :header-rows: 1
@@ -187,12 +191,6 @@ checks Gold and the force identity on the full force vector.
      - Checks
    * - ``OpenFAST_ALM_Uniform``, ``OpenFASTALM_BoxParity``
      - Gold, force identity; box parity as blade points cross box faces.
-   * - ``OpenFAST_ALM_ForcePositionEnd``, ``OpenFAST_ALM_ForcePositionMid``
-     - ``alm_force_position = end`` given vs not given: plotfiles identical (zero tolerance). ``mid`` vs not given: the start-up line names it and the plotfiles agree to :math:`10^{-2}` (the points move by at most 0.45 cells). The gtest ``OpenFASTRotor.LinePointsWithThePositionsBeforeTheStepSitHalfWayAlongTheNodesPath`` checks the positions.
-   * - ``OpenFASTALM_ForcePositionMid_BoxParity``, ``OpenFAST_ALM_ForcePositionMid_Restart``
-     - ``mid``: box parity; restart parity from step 5 with tower and nacelle (the positions before the first step come from OpenFAST's restart, not from the checkpoint).
-   * - ``MovingBodies_Restart_ChangedAlmForcePosition``, ``MovingBodies_AlmForcePositionUnknown``
-     - Abort on a restart from ``end`` with ``mid``; abort on an unknown value.
    * - ``OpenFAST_ALM_Tower``
      - Tower (8 m, ``Cd`` 1, 10 force nodes, 6 sampled nodes) and nacelle (``Cd`` 1, 60 m^2); force identity on ``load_x``. ``OpenFASTALM_Tower_BoxParity`` puts the tower axis on a box face.
    * - ``OpenFAST_ALM_ComponentWidths``

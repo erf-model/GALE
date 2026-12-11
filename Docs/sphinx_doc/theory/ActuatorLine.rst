@@ -71,17 +71,18 @@ Force position within a step
 ----------------------------
 
 OpenFAST returns the line's forces with the nodes at their positions after its step, and ERF holds
-that force over the step it takes next. ``alm_force_position`` says where the force sits
-meanwhile.
+that force over the step it takes next, while the blades move on. The line's points are therefore
+not put at those positions but half-way between each node's positions before and after the
+OpenFAST step.
 
-``end`` (the default) leaves it at the nodes' positions after the OpenFAST step. A node samples
-the flow there at the end of ERF's step, so the fluid at the sampled point received the kernel's
-center value for the whole step, although the blade arrives only at its end. Over the steps in
-which the kernel passed that point, the momentum put in is a rectangle rule whose first interval
-is counted whole: it exceeds what a blade moving steadily through would put in by half a step of
-the kernel's center value. The flow keeps the divergence-free half of it. For a Gaussian kernel of
-width :math:`\epsilon`, a lift per unit span :math:`L' = \rho\,\Gamma\,V_{rel}` and a step
-:math:`\Delta t`, the node sees an extra velocity along the force on the fluid,
+Why: suppose the force were left at the nodes' positions after the OpenFAST step. A node samples
+the flow there at the end of ERF's step, so the fluid at the sampled point would have received the
+kernel's center value for the whole step, although the blade arrives only at its end. Over the
+steps in which the kernel passed that point, the momentum put in would be a rectangle rule whose
+first interval is counted whole: it exceeds what a blade moving steadily through would put in by
+half a step of the kernel's center value. The flow keeps the divergence-free half of it. For a
+Gaussian kernel of width :math:`\epsilon`, a lift per unit span :math:`L' = \rho\,\Gamma\,V_{rel}`
+and a step :math:`\Delta t`, the node would see an extra velocity along the force on the fluid,
 
 .. math::
 
@@ -92,29 +93,31 @@ the velocity a vortex :math:`\Gamma` induces at a distance :math:`\epsilon`, tim
 travel per step in kernel widths. It is of first order in the step, it lowers the angle of attack
 and the loads, and it grows as the kernel narrows at a fixed tip travel in cells.
 
-``mid`` puts each point half-way between its node's positions before and after the OpenFAST step:
-the center of the path the node sweeps while the force is held. The sum over the steps is then a
-midpoint rule, and the error is of second order. The forces are not changed, so the integrated
-source still equals minus the load. The tower's points are centered in the same way. The nacelle
-point and an actuator disk's rings are not: they do not follow the blades. The positions before
-the step are OpenFAST's own (after its initialization, after its last step or after its restart),
-so the checkpoint holds nothing more; the value itself is in the restart record.
+Half-way between the two positions is the center of the path the node sweeps while the force is
+held. The sum over the steps is then a midpoint rule, and the error is of second order. The forces
+are not changed, so the integrated source still equals minus the load. The tower's points are
+centered in the same way. The nacelle point and an actuator disk's rings are not: they do not
+follow the blades. The positions before the step are OpenFAST's own (after its initialization,
+after its last step or after its restart), so the checkpoint holds nothing more. A run restarted
+from a checkpoint written when the force sat at the end position continues with the force
+half-way: its loads rise by the error removed.
 
 **Measured.** IEA 15 MW rotor, rigid, 7.56 rpm in a uniform 10.59 m/s, kernel of two 3 m cells,
 no FLLC, means over 20 to 30 s. The reference is Kynema-SGF on the same grid with the same
-OpenFAST model and step; it spreads the force at the mid position. With ``end`` the difference
-halves with the step, as the formula says; with ``mid`` it stays within 0.25 % at every step.
+OpenFAST model and step; it spreads the force half-way too. With the force at the end position
+the difference halves with the step, as the formula says; half-way it stays within 0.25 % at
+every step.
 
-.. list-table:: Thrust and torque against a code that spreads at the mid position, in percent
+.. list-table:: Thrust and torque against the reference, in percent, for the force at the end position and half-way
    :header-rows: 1
    :widths: 14 22 16 16 16 16
 
    * - Step [s]
      - Tip travel per step [cells]
-     - ``end``, thrust
-     - ``end``, torque
-     - ``mid``, thrust
-     - ``mid``, torque
+     - End, thrust
+     - End, torque
+     - Half-way, thrust
+     - Half-way, torque
    * - 0.03
      - 0.96
      - -3.21
@@ -135,10 +138,10 @@ halves with the step, as the formula says; with ``mid`` it stays within 0.25 % a
      - -0.09
 
 At the 0.03 s step the axial velocity the blades sample, averaged over the rotor, is 0.30 m/s
-lower than the reference with ``end`` and 0.01 m/s higher with ``mid``; the formula gives 0.7 m/s
-at 90 % of the span before the loads respond, and 0.56 m/s is measured there. With the FLLC on
-(means over 80 to 120 s, step 0.03 s) the differences are -3.0 % and -7.6 % with ``end`` and
--0.01 % and +0.25 % with ``mid``.
+lower than the reference with the force at the end position and 0.01 m/s higher with it
+half-way; the formula gives 0.7 m/s at 90 % of the span before the loads respond, and 0.56 m/s is
+measured there. With the FLLC on (means over 80 to 120 s, step 0.03 s) the differences are -3.0 %
+and -7.6 % at the end position and -0.01 % and +0.25 % half-way.
 
 Filtered lifting-line correction (FLLC)
 ---------------------------------------
