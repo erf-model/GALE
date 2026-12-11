@@ -91,10 +91,15 @@ and a step :math:`\Delta t`, the node would see an extra velocity along the forc
 
 the velocity a vortex :math:`\Gamma` induces at a distance :math:`\epsilon`, times half the node's
 travel per step in kernel widths. It is of first order in the step, it lowers the angle of attack
-and the loads, and it grows as the kernel narrows at a fixed tip travel in cells.
+and the loads, and it grows as the kernel narrows at a fixed tip travel in cells. The formula
+treats the blade as straight over several kernel widths; near the tip it gives somewhat more than
+is measured.
 
 Half-way between the two positions is the center of the path the node sweeps while the force is
-held. The sum over the steps is then a midpoint rule, and the error is of second order. The forces
+held. The sum over the steps is then a midpoint rule, and the error of the placement is of second
+order. The force itself is still the one OpenFAST returns at the end of its step, held over ERF's
+step: that lag is of first order and is not changed here. It matters for loads that change within
+the time the blade takes to cross the kernel, not for steady rotation. The forces
 are not changed, so the integrated source still equals minus the load. The tower's points are
 centered in the same way. The nacelle point and an actuator disk's rings are not: they do not
 follow the blades. The positions before the step are OpenFAST's own (after its initialization,
@@ -106,7 +111,8 @@ half-way: its loads rise by the error removed.
 no FLLC, means over 20 to 30 s. The reference is Kynema-SGF on the same grid with the same
 OpenFAST model and step; it spreads the force half-way too. With the force at the end position
 the difference halves with the step, as the formula says; half-way it stays within 0.25 % at
-every step.
+every step. The half-way differences do not fall further with the step: at this level they show
+agreement with the reference, not the order of the placement error.
 
 .. list-table:: Thrust and torque against the reference, in percent, for the force at the end position and half-way
    :header-rows: 1

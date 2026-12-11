@@ -19,7 +19,9 @@ Every step of the anchor level
    origin; ERF adds ``base_pos``. The first row of the hub's orientation matrix gives the shaft
    axis.
 #. **Spread.** The forces, with the sign reversed to act on the fluid, are spread onto the
-   momentum sources of the step ERF is about to take.
+   momentum sources of the step ERF is about to take. An actuator line's blade and tower points
+   are put half-way between each node's positions before and after the OpenFAST step; see
+   :ref:`alm-force-position`.
 
 The models are initialised at start-up, so their inputs are checked then. OpenFAST's first solution
 is taken at the first step, once there is a flow to sample.

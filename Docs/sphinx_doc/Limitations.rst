@@ -126,6 +126,10 @@ See :doc:`theory/ActuatorLine`.
   than 10 m cells below rated, and 0.5 to 2.3 points less thrust above rated.
 - **Fewer blade points cost power.** 50 points per blade give about 2.5 points less power than
   300.
+- **Numbers measured with the earlier force position.** The mesh-sensitivity and blade-point
+  numbers above were measured with the force at the nodes' positions after the OpenFAST step.
+  GALE now puts it half-way along the step (:ref:`alm-force-position`), which raises the loads,
+  by more at larger tip travel per step and narrower kernels.
 
 Kernels, tower and nacelle
 --------------------------

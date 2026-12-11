@@ -13,8 +13,9 @@ namespace erf_actuator {
 
 /**
  * Actuator-line representation of an OpenFAST rotor's loads: one point per force node (the hub
- * and every blade node, at the positions OpenFAST reports for the rotating, yawed and deflected
- * blades after its step) carrying the node's force on the fluid, the negative of OpenFAST's.
+ * and every blade node, placed from the positions OpenFAST reports for the rotating, yawed and
+ * deflected blades; see pos_start below) carrying the node's force on the fluid, the negative of
+ * OpenFAST's.
  * Tower nodes are not handled here.
  *
  * The force is held over the ERF step that follows, while the blade moves on. With pos_start, the
