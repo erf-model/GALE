@@ -160,6 +160,12 @@ difference from OpenFAST alone in power / thrust.
   OpenFAST's.
 - The `adm_20m`, `alm_10m` and `alm_5m` rows were made with the GALE code as it was at
   hgopalan/ERF#553 and #554. Later code can differ in the last digits.
+- The `alm_10m` and `alm_5m` rows were made with the actuator-line force at the nodes'
+  positions after the OpenFAST step. GALE now puts it half-way along the step
+  (erf-model/GALE#29), which raises the line's loads. In the ten steps of the CTest at
+  9 m/s, thrust rises by 4.2 % and torque by 7.4 % on 10 m cells, and by 2.8 % and 4.9 %
+  on 5 m cells. These rows, `reference.csv` and `erf_vs_openfast.png` hold the earlier
+  placement.
 
 `adm_10m` has no row yet: the two-level disk is new with this case and its five runs are not in
 `reference.csv`.

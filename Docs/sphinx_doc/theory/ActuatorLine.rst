@@ -65,6 +65,90 @@ step because OpenFAST may change the rotor speed.
    ``erf.moving_bodies.verify_tip_cells = true`` checks the kept heights against a fresh search
    every step.
 
+.. _alm-force-position:
+
+Force position within a step
+----------------------------
+
+OpenFAST returns the line's forces with the nodes at their positions after its step, and ERF holds
+that force over the step it takes next, while the blades move on. The line's points are therefore
+not put at those positions but half-way between each node's positions before and after the
+OpenFAST step.
+
+Why: suppose the force were left at the nodes' positions after the OpenFAST step. A node samples
+the flow there at the end of ERF's step, so the fluid at the sampled point would have received the
+kernel's center value for the whole step, although the blade arrives only at its end. Over the
+steps in which the kernel passed that point, the momentum put in would be a rectangle rule whose
+first interval is counted whole: it exceeds what a blade moving steadily through would put in by
+half a step of the kernel's center value. The flow keeps the divergence-free half of it. For a
+Gaussian kernel of width :math:`\epsilon`, a lift per unit span :math:`L' = \rho\,\Gamma\,V_{rel}`
+and a step :math:`\Delta t`, the node would see an extra velocity along the force on the fluid,
+
+.. math::
+
+   \Delta w = \frac{L'\,\Delta t}{4\pi\,\rho\,\epsilon^2}
+            = \frac{\Gamma}{2\pi\,\epsilon}\;\frac{V_{rel}\,\Delta t}{2\,\epsilon},
+
+the velocity a vortex :math:`\Gamma` induces at a distance :math:`\epsilon`, times half the node's
+travel per step in kernel widths. It is of first order in the step, it lowers the angle of attack
+and the loads, and it grows as the kernel narrows at a fixed tip travel in cells. The formula
+treats the blade as straight over several kernel widths; near the tip it gives somewhat more than
+is measured.
+
+Half-way between the two positions is the center of the path the node sweeps while the force is
+held. The sum over the steps is then a midpoint rule, and the error of the placement is of second
+order. The force itself is still the one OpenFAST returns at the end of its step, held over ERF's
+step: that lag is of first order and is not changed here. It matters for loads that change within
+the time the blade takes to cross the kernel, not for steady rotation. The forces
+are not changed, so the integrated source still equals minus the load. The tower's points are
+centered in the same way. The nacelle point and an actuator disk's rings are not: they do not
+follow the blades. The positions before the step are OpenFAST's own (after its initialization,
+after its last step or after its restart), so the checkpoint holds nothing more. A run restarted
+from a checkpoint written when the force sat at the end position continues with the force
+half-way: its loads rise by the error removed.
+
+**Measured.** IEA 15 MW rotor, rigid, 7.56 rpm in a uniform 10.59 m/s, kernel of two 3 m cells,
+no FLLC, means over 20 to 30 s. The reference is Kynema-SGF on the same grid with the same
+OpenFAST model and step; it spreads the force half-way too. With the force at the end position
+the difference halves with the step, as the formula says; half-way it stays within 0.25 % at
+every step. The half-way differences do not fall further with the step: at this level they show
+agreement with the reference, not the order of the placement error.
+
+.. list-table:: Thrust and torque against the reference, in percent, for the force at the end position and half-way
+   :header-rows: 1
+   :widths: 14 22 16 16 16 16
+
+   * - Step [s]
+     - Tip travel per step [cells]
+     - End, thrust
+     - End, torque
+     - Half-way, thrust
+     - Half-way, torque
+   * - 0.03
+     - 0.96
+     - -3.21
+     - -7.95
+     - -0.04
+     - +0.21
+   * - 0.015
+     - 0.48
+     - -1.70
+     - -4.16
+     - -0.10
+     - +0.02
+   * - 0.0075
+     - 0.24
+     - -0.94
+     - -2.20
+     - -0.13
+     - -0.09
+
+At the 0.03 s step the axial velocity the blades sample, averaged over the rotor, is 0.30 m/s
+lower than the reference with the force at the end position and 0.01 m/s higher with it
+half-way; the formula gives 0.7 m/s at 90 % of the span before the loads respond, and 0.56 m/s is
+measured there. With the FLLC on (means over 80 to 120 s, step 0.03 s) the differences are -3.0 %
+and -7.6 % at the end position and -0.01 % and +0.25 % half-way.
+
 Filtered lifting-line correction (FLLC)
 ---------------------------------------
 

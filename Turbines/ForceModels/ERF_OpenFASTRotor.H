@@ -13,16 +13,29 @@ namespace erf_actuator {
 
 /**
  * Actuator-line representation of an OpenFAST rotor's loads: one point per force node (the hub
- * and every blade node, at the positions OpenFAST reports for the rotating, yawed and deflected
- * blades after its step) carrying the node's force on the fluid, the negative of OpenFAST's.
+ * and every blade node, placed from the positions OpenFAST reports for the rotating, yawed and
+ * deflected blades; see pos_start below) carrying the node's force on the fluid, the negative of
+ * OpenFAST's.
  * Tower nodes are not handled here.
+ *
+ * The force is held over the ERF step that follows, while the blade moves on. With pos_start, the
+ * force nodes' positions before the OpenFAST step, each point is put half-way between its node's
+ * positions before and after that step: the center of the path the node sweeps while the force is
+ * held. A run always gives them (MovingBodies::advance_step keeps them). Without them the points
+ * sit at the positions after the step, where the blade samples the flow next: the kernel then puts
+ * half a step more of its center value into the fluid there than the moving blade would, a
+ * velocity along the force on the fluid that grows with the step (first order in time;
+ * Docs/sphinx_doc/theory/ActuatorLine.rst).
  *
  * @param[in] t the turbine after a step (positions and forces)
  * @param[out] pos 3*n point positions (m), appended
  * @param[out] force 3*n forces on the fluid (N), appended
+ * @param[in] pos_start the force nodes' positions before the step (t.force_pos then); nullptr
+ *            leaves the points at the nodes (a line that is not stepped, as the unit tests build it)
  */
 void alm_points (const erf_openfast::TurbineState& t,
-                 std::vector<amrex::Real>& pos, std::vector<amrex::Real>& force);
+                 std::vector<amrex::Real>& pos, std::vector<amrex::Real>& force,
+                 const std::vector<amrex::Real>* pos_start = nullptr);
 
 /**
  * The tower force nodes as actuator points: the nodes after the blades (num_force_pts_tower of
@@ -33,9 +46,11 @@ void alm_points (const erf_openfast::TurbineState& t,
  * @param[in] t the turbine after a step
  * @param[out] pos 3*n point positions (m), appended
  * @param[out] force 3*n forces on the fluid (N), appended
+ * @param[in] pos_start the force nodes' positions before the step, or nullptr (as for alm_points)
  */
 void tower_points (const erf_openfast::TurbineState& t,
-                   std::vector<amrex::Real>& pos, std::vector<amrex::Real>& force);
+                   std::vector<amrex::Real>& pos, std::vector<amrex::Real>& force,
+                   const std::vector<amrex::Real>* pos_start = nullptr);
 
 /**
  * Drag of the nacelle on the fluid: -1/2 rho cd area |u| u for the velocity u at the hub, a
@@ -227,11 +242,14 @@ void adm_rings (const erf_openfast::TurbineState& t, int num_points_t,
  * @param[out] pos,force 3*n positions (m) and forces on the fluid (N), appended
  * @param[out] eps n kernel widths (m), appended
  * @param[in] spreading mode adm: the layout of the disk's points (adm_rings)
+ * @param[in] pos_start mode alm: the force nodes' positions before the step, to center the line's and
+ *            the tower's points in the step (alm_points), or nullptr; not used in mode adm
  * @return the number of the rotor's points appended (rings, sectors or line, with the hub point)
  */
 int turbine_points (const erf_openfast::TurbineState& t, const std::string& mode, int num_points_t, bool nacelle,
                      const KernelWidths& w, std::vector<amrex::Real>& pos, std::vector<amrex::Real>& force,
-                     std::vector<amrex::Real>& eps, AdmSpreading spreading = AdmSpreading::rings);
+                     std::vector<amrex::Real>& eps, AdmSpreading spreading = AdmSpreading::rings,
+                     const std::vector<amrex::Real>* pos_start = nullptr);
 
 /**
  * Check that the blade force nodes lie close to the rotor plane of the hub axis: the largest

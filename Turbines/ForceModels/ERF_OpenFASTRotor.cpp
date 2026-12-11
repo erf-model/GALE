@@ -29,10 +29,26 @@ void plane_basis (const std::array<Real,3>& n, std::array<Real,3>& e1, std::arra
     e2 = {{n[1]*e1[2] - n[2]*e1[1], n[2]*e1[0] - n[0]*e1[2], n[0]*e1[1] - n[1]*e1[0]}};
 }
 
+// the force nodes first to last as actuator points: at the positions after the step or, given the
+// positions before it, half-way between the two (the center of the path swept while the force is held)
+void
+node_points (const erf_openfast::TurbineState& t, int first, int last, const std::vector<Real>* pos_start,
+             std::vector<Real>& pos, std::vector<Real>& force)
+{
+    for (int nd = first; nd < last; ++nd) {
+        for (int d = 0; d < 3; ++d) {
+            const Real p_end = t.force_pos[3*nd+d];
+            pos.push_back((pos_start != nullptr) ? Real(0.5) * ((*pos_start)[3*nd+d] + p_end) : p_end);
+            force.push_back(-t.force[3*nd+d]);   // on the fluid
+        }
+    }
+}
+
 } // namespace
 
 void
-alm_points (const erf_openfast::TurbineState& t, std::vector<Real>& pos, std::vector<Real>& force)
+alm_points (const erf_openfast::TurbineState& t, std::vector<Real>& pos, std::vector<Real>& force,
+            const std::vector<Real>* pos_start)
 {
     // the hub node and the blade nodes, in OpenFAST's order; the tower nodes that may follow
     // them are left out
@@ -40,16 +56,14 @@ alm_points (const erf_openfast::TurbineState& t, std::vector<Real>& pos, std::ve
     AMREX_ALWAYS_ASSERT_WITH_MESSAGE(static_cast<int>(t.force_pos.size()) >= 3 * n &&
                                      static_cast<int>(t.force.size()) >= 3 * n,
                                      "alm_points: the turbine's node arrays are shorter than its node count");
-    for (int nd = 0; nd < n; ++nd) {
-        for (int d = 0; d < 3; ++d) {
-            pos.push_back(t.force_pos[3*nd+d]);
-            force.push_back(-t.force[3*nd+d]);   // on the fluid
-        }
-    }
+    AMREX_ALWAYS_ASSERT_WITH_MESSAGE(pos_start == nullptr || static_cast<int>(pos_start->size()) >= 3 * n,
+                                     "alm_points: the positions before the step are fewer than the line's nodes");
+    node_points(t, 0, n, pos_start, pos, force);
 }
 
 void
-tower_points (const erf_openfast::TurbineState& t, std::vector<Real>& pos, std::vector<Real>& force)
+tower_points (const erf_openfast::TurbineState& t, std::vector<Real>& pos, std::vector<Real>& force,
+              const std::vector<Real>* pos_start)
 {
     const int first = 1 + t.num_blades * t.num_force_pts_blade;
     const int last = std::min(t.num_force_nodes, first + t.num_force_pts_tower);
@@ -57,12 +71,9 @@ tower_points (const erf_openfast::TurbineState& t, std::vector<Real>& pos, std::
     AMREX_ALWAYS_ASSERT_WITH_MESSAGE(static_cast<int>(t.force_pos.size()) >= 3 * last &&
                                      static_cast<int>(t.force.size()) >= 3 * last,
                                      "tower_points: the turbine's node arrays are shorter than its node count");
-    for (int nd = first; nd < last; ++nd) {
-        for (int d = 0; d < 3; ++d) {
-            pos.push_back(t.force_pos[3*nd+d]);
-            force.push_back(-t.force[3*nd+d]);   // on the fluid
-        }
-    }
+    AMREX_ALWAYS_ASSERT_WITH_MESSAGE(pos_start == nullptr || static_cast<int>(pos_start->size()) >= 3 * last,
+                                     "tower_points: the positions before the step are fewer than the tower's nodes");
+    node_points(t, first, last, pos_start, pos, force);
 }
 
 std::array<Real,3>
@@ -240,21 +251,23 @@ tip_cells_per_step (const erf_openfast::TurbineState& t, Real dt, Real dx)
 int
 turbine_points (const erf_openfast::TurbineState& t, const std::string& mode, int num_points_t, bool nacelle,
                 const KernelWidths& w, std::vector<Real>& pos, std::vector<Real>& force, std::vector<Real>& eps,
-                AdmSpreading spreading)
+                AdmSpreading spreading, const std::vector<Real>* pos_start)
 {
     AMREX_ALWAYS_ASSERT_WITH_MESSAGE(mode == "adm" || mode == "alm", "turbine_points: mode must be adm or alm");
     AMREX_ALWAYS_ASSERT_WITH_MESSAGE(3 * eps.size() == pos.size(), "turbine_points: one width per point already listed");
     // the points appended since the last call get width e
     auto widen = [&pos, &eps] (Real e) { eps.resize(pos.size() / 3, e); };
     const std::size_t before = pos.size() / 3;
+    // a disk's rings do not follow the blades: only an actuator line (and its tower) is centered in the step
+    const std::vector<Real>* start = (mode == "alm") ? pos_start : nullptr;
     if (mode == "adm") {
         adm_rings(t, num_points_t, pos, force, spreading);
     } else {
-        alm_points(t, pos, force);
+        alm_points(t, pos, force, start);
     }
     const int n_rotor = static_cast<int>(pos.size() / 3 - before);
     widen(w.rotor);
-    tower_points(t, pos, force);
+    tower_points(t, pos, force, start);
     widen(w.tower);
     if (nacelle) {
         for (int d = 0; d < 3; ++d) {

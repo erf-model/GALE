@@ -211,6 +211,7 @@ private:
     std::vector<std::string> m_turbine_mode;                           //!< per OpenFAST turbine: adm | alm | none
     std::vector<MovingBodyInputs> m_turbine_in;                        //!< per OpenFAST turbine: its inputs (nacelle, density)
     std::vector<int> m_turbine_points_t;                               //!< points per ring or sector, per turbine (adm)
+    std::vector<std::vector<amrex::Real>> m_force_pos_start;           //!< per OpenFAST turbine, on its owner: the force nodes' positions before the OpenFAST step, with which an actuator line's points are put half-way along the step (empty for a disk)
     std::vector<amrex::Real> m_disk_epsilon;                           //!< per prescribed-Ct disk: its spreading width (dx units)
     bool m_src_defined{false};
     amrex::MultiFab m_src_x, m_src_y, m_src_z;                         //!< anchor-level momentum sources

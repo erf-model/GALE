@@ -177,7 +177,11 @@ OpenFAST rotor as an actuator line
 The disk deck runs with ``mode = alm`` and ``fllc = false``: loads are spread from 20 nodes
 per blade (``epsilon = 2 dx``) that turn through the 50 m cells at 0.9 cells per step, under
 the one-cell limit ``erf.moving_bodies.alm_max_tip_cells``. Unless stated otherwise each case
-checks Gold and the force identity on the full force vector.
+checks Gold and the force identity on the full force vector. The line's points sit half-way
+between each node's positions before and after the OpenFAST step (see
+:ref:`force position within a step <alm-force-position>`): the golds hold that placement, and the
+gtest ``OpenFASTRotor.LinePointsWithThePositionsBeforeTheStepSitHalfWayAlongTheNodesPath`` checks
+the positions themselves.
 
 .. list-table::
    :header-rows: 1
