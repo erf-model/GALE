@@ -62,9 +62,11 @@ jobs:
         submodules: true
         persist-credentials: false
 
+    # Noah-MP is not built, but ERF's SLM unit tests read its parameters/NoahmpTable.TBL in the
+    # shuffle stress check.
     - name: ERF Submodules
       shell: bash
-      run: git -C Submodules/ERF submodule update --init --depth 1 Submodules/AMReX Submodules/googletest
+      run: git -C Submodules/ERF submodule update --init --depth 1 Submodules/AMReX Submodules/googletest Submodules/Noah-MP
 
     - name: Install ccache
       shell: pwsh

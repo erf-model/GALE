@@ -38,7 +38,7 @@ jobs:
       with:
         submodules: true
 
-    # ERF's own submodules that this build uses (not RRTMGP, WW3, ekat, Noah-MP, googletest)
+    # ERF's own submodules that this build uses (not RRTMGP, WW3, kokkos, Noah-MP, googletest)
     - name: ERF Submodules
       run: git -C Submodules/ERF submodule update --init --depth 1 Submodules/AMReX
 
