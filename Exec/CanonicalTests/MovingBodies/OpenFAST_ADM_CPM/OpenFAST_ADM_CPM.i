@@ -15,7 +15,6 @@ amr.max_level        = 0
 geometry.is_periodic = 0 1 0
 xlo.type           = "Inflow"
 xlo.dirichlet_file = "inflow_profile.txt"
-xlo.density        = 1.0
 xlo.theta          = 300.0
 xhi.type = "Outflow"
 zlo.type = "SlipWall"

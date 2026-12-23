@@ -14,13 +14,14 @@ ERF is a git submodule (``Submodules/ERF``) with its own submodules. A full clon
 
    git clone --recursive https://github.com/erf-model/GALE.git
 
-GALE needs only AMReX, and googletest for the unit tests. A lighter checkout:
+GALE needs only AMReX, and googletest for the unit tests. ERF's SLM unit tests also read
+``parameters/NoahmpTable.TBL`` from Noah-MP, which is not built. A lighter checkout:
 
 .. code-block:: bash
 
    git clone https://github.com/erf-model/GALE.git && cd GALE
    git submodule update --init Submodules/ERF
-   git -C Submodules/ERF submodule update --init Submodules/AMReX Submodules/googletest
+   git -C Submodules/ERF submodule update --init Submodules/AMReX Submodules/googletest Submodules/Noah-MP
 
 Configurations
 --------------
@@ -150,7 +151,7 @@ GALE builds against the submodule's commit. To move it:
 
    git -C Submodules/ERF fetch origin development
    git -C Submodules/ERF checkout <commit>
-   git -C Submodules/ERF submodule update --init Submodules/AMReX Submodules/googletest
+   git -C Submodules/ERF submodule update --init Submodules/AMReX Submodules/googletest Submodules/Noah-MP
    git add Submodules/ERF
 
 A weekly CI run builds against the head of ERF ``development``, so an upstream change that
