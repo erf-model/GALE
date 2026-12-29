@@ -265,62 +265,75 @@ exchange_buffers (std::map<int, std::vector<Real>>& send, const std::vector<int>
     const int me = ParallelDescriptor::MyProc();
     recv.clear();
 #ifdef AMREX_USE_MPI
-    // one tag per exchange, the same on every rank since every rank makes every exchange
+    // one tag per exchange, the same on every rank since every rank makes every exchange; an exchange
+    // of unknown sizes takes a second one, for its size round
     const int tag = ParallelDescriptor::SeqNum();
+    const int size_tag = (sizes == nullptr) ? ParallelDescriptor::SeqNum() : tag;
     if (ParallelDescriptor::NProcs() > 1) {
         MPI_Comm comm = ParallelDescriptor::Communicator();
         MPI_Datatype type = ParallelDescriptor::Mpi_typemap<Real>::type();
+        // sizes unknown: the ranks first tell each other the sizes, one value per pair, every receive
+        // posted before any send. The buffers then travel as in the known case, each received from a
+        // named rank with its exact size. No receive waits on MPI_ANY_SOURCE: a matched probe on any
+        // source was seen to wait forever for a message already sent (cray-mpich 8.1.32 on Slingshot
+        // with the default, hardware message matching; 1536 ranks).
+        std::map<int, std::size_t> told;
+        if (sizes == nullptr) {
+            std::vector<int> srcs;
+            for (int src : from) { if (src != me) { srcs.push_back(src); } }
+            std::vector<long long> n_in(srcs.size(), 0);
+            std::vector<long long> n_out;
+            n_out.reserve(send.size());
+            std::vector<MPI_Request> size_reqs;
+            size_reqs.reserve(srcs.size() + send.size());
+            for (std::size_t q = 0; q < srcs.size(); ++q) {
+                size_reqs.push_back(MPI_REQUEST_NULL);
+                MPI_Irecv(&n_in[q], 1, MPI_LONG_LONG, srcs[q], size_tag, comm, &size_reqs.back());
+            }
+            for (auto& kv : send) {
+                if (kv.first == me) { continue; }
+                n_out.push_back(static_cast<long long>(kv.second.size()));
+                size_reqs.push_back(MPI_REQUEST_NULL);
+                MPI_Isend(&n_out.back(), 1, MPI_LONG_LONG, kv.first, size_tag, comm, &size_reqs.back());
+            }
+            if (!size_reqs.empty()) {
+                MPI_Waitall(static_cast<int>(size_reqs.size()), size_reqs.data(), MPI_STATUSES_IGNORE);
+            }
+            for (std::size_t q = 0; q < srcs.size(); ++q) {
+                AMREX_ALWAYS_ASSERT_WITH_MESSAGE(n_in[q] >= 0, "exchange_buffers: a negative size was received");
+                told[srcs[q]] = static_cast<std::size_t>(n_in[q]);
+            }
+        }
+        const std::map<int, std::size_t>& known = (sizes != nullptr) ? *sizes : told;
         std::vector<MPI_Request> reqs;
         reqs.reserve(send.size() + from.size());
-        // with the sizes known, every receive is posted before any send, with its exact size
-        if (sizes != nullptr) {
-            for (int src : from) {
-                if (src == me) { continue; }
-                const auto it = sizes->find(src);
-                AMREX_ALWAYS_ASSERT_WITH_MESSAGE(it != sizes->end(), "exchange_buffers: no size for a rank received from");
-                std::vector<Real>& buf = recv[src];
-                buf.resize(it->second);
-                reqs.push_back(MPI_REQUEST_NULL);
-                MPI_Irecv(buf.data(), static_cast<int>(buf.size()), type, src, tag, comm, &reqs.back());
-            }
+        // every receive is posted before any send, with its exact size
+        for (int src : from) {
+            if (src == me) { continue; }
+            const auto it = known.find(src);
+            AMREX_ALWAYS_ASSERT_WITH_MESSAGE(it != known.end(), "exchange_buffers: no size for a rank received from");
+            std::vector<Real>& buf = recv[src];
+            buf.resize(it->second);
+            reqs.push_back(MPI_REQUEST_NULL);
+            MPI_Irecv(buf.data(), static_cast<int>(buf.size()), type, src, tag, comm, &reqs.back());
         }
         for (auto& kv : send) {
             if (kv.first == me) { continue; }
             reqs.push_back(MPI_REQUEST_NULL);
             MPI_Isend(kv.second.data(), static_cast<int>(kv.second.size()), type, kv.first, tag, comm, &reqs.back());
         }
-        if (sizes == nullptr) {
-            // sizes unknown: take the messages in the order they arrive (not in sender order), each matched
-            // and received as one (MPI_Mprobe, MPI_Mrecv), so that no other receive can take it in between
-            std::set<int> pending;
-            for (int src : from) { if (src != me) { pending.insert(src); } }
-            while (!pending.empty()) {
-                MPI_Message msg;
-                MPI_Status st;
-                MPI_Mprobe(MPI_ANY_SOURCE, tag, comm, &msg, &st);
-                AMREX_ALWAYS_ASSERT_WITH_MESSAGE(pending.erase(st.MPI_SOURCE) == 1,
-                                                 "exchange_buffers: a message from a rank not expected, or twice");
-                int n = 0;
-                MPI_Get_count(&st, type, &n);
-                std::vector<Real>& buf = recv[st.MPI_SOURCE];
-                buf.resize(static_cast<std::size_t>(n));
-                MPI_Mrecv(buf.data(), n, type, &msg, MPI_STATUS_IGNORE);
-            }
-        }
         if (!reqs.empty()) {
-            // the receives, when posted, are the first requests; a message longer than its posted size fails
-            // here (MPI_ERR_TRUNCATE aborts under MPI's default error handler), a shorter one is caught below
+            // the receives are the first requests; a message longer than its posted size fails here
+            // (MPI_ERR_TRUNCATE aborts under MPI's default error handler), a shorter one is caught below
             std::vector<MPI_Status> st(reqs.size());
             MPI_Waitall(static_cast<int>(reqs.size()), reqs.data(), st.data());
-            if (sizes != nullptr) {
-                std::size_t q = 0;
-                for (int src : from) {
-                    if (src == me) { continue; }
-                    int n = 0;
-                    MPI_Get_count(&st[q++], type, &n);
-                    AMREX_ALWAYS_ASSERT_WITH_MESSAGE(static_cast<std::size_t>(n) == recv[src].size(),
-                                                     "exchange_buffers: a message is not the size expected");
-                }
+            std::size_t q = 0;
+            for (int src : from) {
+                if (src == me) { continue; }
+                int n = 0;
+                MPI_Get_count(&st[q++], type, &n);
+                AMREX_ALWAYS_ASSERT_WITH_MESSAGE(static_cast<std::size_t>(n) == recv[src].size(),
+                                                 "exchange_buffers: a message is not the size expected");
             }
         }
     }

@@ -214,13 +214,15 @@ std::string first_failure (const std::string& failed, int key);
 /**
  * Collective. Send send[r] to every rank r it names and receive one buffer from every rank in
  * from; a buffer for this rank itself is moved across without MPI. Every rank must call it, with
- * sends and receives that pair up: a rank that names r in send must be named in r's from. Uses one
- * MPI tag of the ParallelDescriptor sequence, so every rank calls it the same number of times.
+ * sends and receives that pair up: a rank that names r in send must be named in r's from. Uses
+ * MPI tags of the ParallelDescriptor sequence (one with sizes, two without), so every rank calls it
+ * the same number of times, with or without sizes alike.
  *
  * With sizes (the length of the buffer from each rank in from, which the caller knows when it
  * is a reply to its own message) every receive is posted at once with its exact size, before the
- * sends, and one wait completes them all; a message of another size aborts. Without, the sizes
- * are learned from the messages, which are taken in the order they arrive (matched probes).
+ * sends, and one wait completes them all; a message of another size aborts. Without, the ranks
+ * first tell each other the sizes (one value per pair, received the same way) and the buffers then
+ * travel as with sizes: every receive names its sender, none waits on MPI_ANY_SOURCE.
  */
 void exchange_buffers (std::map<int, std::vector<amrex::Real>>& send, const std::vector<int>& from,
                        std::map<int, std::vector<amrex::Real>>& recv,
